@@ -6,7 +6,7 @@
 # ---- build (see .github/workflows/video-assets.yml). Rebuilt
 # ---- automatically on every push to master that touches this file (see
 # ---- .github/workflows/ghcr-publish.yml and .drone.yml).
-FROM --platform=$BUILDPLATFORM alpine:3.24 AS video
+FROM --platform=$BUILDPLATFORM alpine:3.25 AS video
 
 # hadolint ignore=DL3018
 RUN apk add --no-cache curl
