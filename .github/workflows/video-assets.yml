@@ -10,7 +10,7 @@ on:
       release_tag:
         description: "Release tag to upload the transcodes to. Use a new tag whenever the output changes: builds cache the download by URL"
         required: true
-        default: video-assets-v2
+        default: video-assets-v3
       source_asset:
         description: "Filename of the master asset to transcode from"
         required: true
@@ -56,7 +56,7 @@ jobs:
             --pattern "$SOURCE_ASSET" \
             --output source.input
 
-      # CRF 26 keeps 1080p around 75 MB; CRF 18 made it over 200 MB, nearly
+      # CRF 26 keeps 1080p around 80 MB; CRF 18 made it over 200 MB, nearly
       # the size of the 4K AV1 master, too big for phones. H.264/yuv420p as
       # every browser plays it (HEVC was tried once and they did not).
       - name: Transcode

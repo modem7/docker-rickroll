@@ -88,18 +88,18 @@ services:
 ```
 
 # Build Arguments
-The video is fetched pre-transcoded from a video asset attached to a [GitHub Release](https://github.com/modem7/docker-rickroll/releases/tag/video-assets-v1) at build time, rather than being stored in git. This only matters if you're building the image yourself - the published `latest` tag already has it baked in.
+The video is fetched pre-transcoded from a video asset attached to a [GitHub Release](https://github.com/modem7/docker-rickroll/releases/tag/video-assets-v2) at build time, rather than being stored in git. This only matters if you're building the image yourself - the published `latest` tag already has it baked in.
 
 | Build Arg | Description | Default |
 | :----: | --- | --- |
-| VIDEO_URL | URL the build downloads the (already-transcoded) video from. | [video-assets-v1/video-1080p.mp4](https://github.com/modem7/docker-rickroll/releases/download/video-assets-v1/video-1080p.mp4) |
+| VIDEO_URL | URL the build downloads the (already-transcoded) video from. | [video-assets-v2/video-1080p.mp4](https://github.com/modem7/docker-rickroll/releases/download/video-assets-v2/video-1080p.mp4) |
 
 ```bash
 # build the default (1080p, matches the published `latest` tag)
 docker build -t rickroll:1080p .
 
 # point it at a different resolution asset instead
-docker build --build-arg VIDEO_URL=https://github.com/modem7/docker-rickroll/releases/download/video-assets-v1/video-720p.mp4 -t rickroll:720p .
+docker build --build-arg VIDEO_URL=https://github.com/modem7/docker-rickroll/releases/download/video-assets-v2/video-720p.mp4 -t rickroll:720p .
 ```
 
 Transcoding (4K master -> 2160p/1080p/720p/480p mp4s) happens separately, via a manually-triggered [GitHub Actions workflow](.github/workflows/video-assets.yml) that runs against the master video and uploads the results to a Release. It only needs to run when the master video or the encoding settings change, not on every build. Give each new set of transcodes a new release tag and then point `VIDEO_URL` at it: builds cache the download by URL, so re-uploading under the same URL would keep shipping the old video.

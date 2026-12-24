@@ -28,7 +28,7 @@ steps:
       compress: true
       build_args:
         BUILDKIT_INLINE_CACHE: "1"
-        VIDEO_URL: https://github.com/modem7/docker-rickroll/releases/download/video-assets-v1/video-480p.mp4
+        VIDEO_URL: https://github.com/modem7/docker-rickroll/releases/download/video-assets-v2/video-480p.mp4
       cache_from:
         - type=registry\,ref=${CI_REPO}:480p
       platforms: linux/amd64,linux/arm64/v8
@@ -48,7 +48,7 @@ steps:
       compress: true
       build_args:
         BUILDKIT_INLINE_CACHE: "1"
-        VIDEO_URL: https://github.com/modem7/docker-rickroll/releases/download/video-assets-v1/video-720p.mp4
+        VIDEO_URL: https://github.com/modem7/docker-rickroll/releases/download/video-assets-v2/video-720p.mp4
       cache_from:
         - type=registry\,ref=${CI_REPO}:720p
       platforms: linux/amd64,linux/arm64/v8
@@ -68,7 +68,7 @@ steps:
       compress: true
       build_args:
         BUILDKIT_INLINE_CACHE: "1"
-        VIDEO_URL: https://github.com/modem7/docker-rickroll/releases/download/video-assets-v1/video-1080p.mp4
+        VIDEO_URL: https://github.com/modem7/docker-rickroll/releases/download/video-assets-v2/video-1080p.mp4
       cache_from:
         - type=registry\,ref=${CI_REPO}:latest
       platforms: linux/amd64,linux/arm64/v8
@@ -88,7 +88,7 @@ steps:
       compress: true
       build_args:
         BUILDKIT_INLINE_CACHE: "1"
-        VIDEO_URL: https://github.com/modem7/docker-rickroll/releases/download/video-assets-v1/video-2160p.mp4
+        VIDEO_URL: https://github.com/modem7/docker-rickroll/releases/download/video-assets-v2/video-2160p.mp4
       cache_from:
         - type=registry\,ref=${CI_REPO}:2160p
       platforms: linux/amd64,linux/arm64/v8

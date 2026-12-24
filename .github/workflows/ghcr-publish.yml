@@ -21,10 +21,10 @@ jobs:
       matrix:
         include:
           - resolution: 480p
-            video_url: https://github.com/modem7/docker-rickroll/releases/download/video-assets-v1/video-480p.mp4
+            video_url: https://github.com/modem7/docker-rickroll/releases/download/video-assets-v2/video-480p.mp4
             tags: ghcr.io/${{ github.repository }}:480p
           - resolution: 720p
-            video_url: https://github.com/modem7/docker-rickroll/releases/download/video-assets-v1/video-720p.mp4
+            video_url: https://github.com/modem7/docker-rickroll/releases/download/video-assets-v2/video-720p.mp4
             tags: ghcr.io/${{ github.repository }}:720p
           - resolution: 1080p
             video_url: ""
@@ -32,7 +32,7 @@ jobs:
               ghcr.io/${{ github.repository }}:latest
               ghcr.io/${{ github.repository }}:1080p
           - resolution: 2160p
-            video_url: https://github.com/modem7/docker-rickroll/releases/download/video-assets-v1/video-2160p.mp4
+            video_url: https://github.com/modem7/docker-rickroll/releases/download/video-assets-v2/video-2160p.mp4
             tags: ghcr.io/${{ github.repository }}:2160p
     steps:
       - name: Checkout code
