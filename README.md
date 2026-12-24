@@ -30,7 +30,7 @@ Also published to GHCR if you'd rather pull from there: `ghcr.io/modem7/docker-r
 
 - Every browser autoplays a muted video with zero restrictions, but every browser also actively refuses to let a page play sound without a genuine click/tap/keypress first - there's no trick or workaround for this, it's a deliberately and increasingly strictly enforced policy (the same reason YouTube and every other site with audio needs a click too). So the video autoplays muted immediately, and a decoy page state - a stuck-loading spinner or a fake "Something went wrong" site error, picked at random - entices that first click, which is all it takes to unmute. A fake cookie-consent banner sits on top of either one, since that's realistic regardless of what the rest of the page is doing.
 - The video keeps loading/playing muted in the background the whole time so it's instantly ready, but it's completely covered by the decoy until the reveal - nothing looks suspicious, and nothing gives it away early.
-- Only genuine clicks/taps/keypresses count for this - deliberately not mouse movement or scrolling, since browsers don't count those as real interaction either, and unmuting off one of those just gets the video paused by the browser's autoplay enforcement instead of actually unmuted.
+- Only genuine clicks/taps/keypresses count for this (Escape and modifier keys on their own don't; the decoy just stays up until something does) - not mouse movement or scrolling, since browsers don't count those as real interaction either, and unmuting off one of those just gets the video paused by the browser's autoplay enforcement instead of actually unmuted.
 - The video defaults to `object-fit: cover` (fills the whole screen), but on a narrow/portrait viewport - basically any phone - that crops a 16:9 video down to a heavily zoomed-in sliver. Below a 1:1 aspect ratio it automatically switches to `contain` (letterboxed, but the whole frame is visible) instead, regardless of the `OBJECT_FIT` setting, since cover never looks right there. Desktop/landscape is untouched.
 - The video is served through nginx's mp4 module, so seeking/scrubbing and byte-range requests work properly and responses are cached.
 - The video isn't stored in git. It's fetched from a GitHub Release asset at build time and baked into the image, so the shipped container is still fully self-contained and works offline - git just doesn't carry the binary around.
@@ -38,7 +38,7 @@ Also published to GHCR if you'd rather pull from there: `ghcr.io/modem7/docker-r
 
 ## The decoy screens
 
-These are the two decoy states mentioned above - one is shown at random on every visit, with the cookie banner on top of either one. Clicking or pressing a key anywhere unmutes and reveals the video.
+These are the two decoy states mentioned above - one is shown at random on every visit, with the cookie banner on top of either one. Clicking or pressing a key (not Escape or a modifier on its own) anywhere unmutes and reveals the video.
 
 | Loading | Error |
 | :---: | :---: |
@@ -65,8 +65,8 @@ All tags are built from the same image - only the baked-in video resolution diff
 | :----: | --- | --- |
 | PORT | Changes the port nginx is listening on. | 8080 |
 | OVERLAY | Which page state(s) can entice the first click - a comma-separated list from `error`, `loading`, one is picked at random per visit. Set to a single value to always use just that one. A cookie-consent banner always shows on top regardless. | both |
-| TITLE | Browser tab title shown once the video is revealed (after the first click/keypress/etc). | Rickroll |
-| PRE_TITLE | Browser tab title shown before the video is revealed. | Loading... |
+| TITLE | Browser tab title shown once the video is revealed. Plain text. | Rickroll |
+| PRE_TITLE | Browser tab title while the loading decoy is up (the error decoy uses its own). Plain text. | Loading... |
 | HEADLINE | Optional heading rendered over the revealed video (e.g. a caption). Leave unset to omit it. | (none) |
 | HEIGHT | CSS height of the video element. | 100vh |
 | WIDTH | CSS width of the video element. | 100% |
