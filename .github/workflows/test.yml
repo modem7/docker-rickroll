@@ -238,6 +238,9 @@ jobs:
           restore-keys: apt-${{ steps.apt.outputs.os }}-
 
       - name: Install Playwright OS dependencies
+        # Normally 20-35 s. A slow mirror has taken 10 minutes, so fail early;
+        # a re-run usually gets a healthy one.
+        timeout-minutes: 5
         run: |
           npx playwright install-deps chromium firefox webkit
           # Drop superseded versions, and take ownership of apt's root-only
