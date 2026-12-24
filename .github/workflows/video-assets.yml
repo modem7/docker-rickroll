@@ -3,10 +3,14 @@ name: Rebuild video release assets
 on:
   workflow_dispatch:
     inputs:
-      release_tag:
+      source_tag:
         description: "Release tag holding the master video"
         required: true
         default: video-assets-v1
+      release_tag:
+        description: "Release tag to upload the transcodes to. Use a new tag whenever the output changes: builds cache the download by URL"
+        required: true
+        default: video-assets-v2
       source_asset:
         description: "Filename of the master asset to transcode from"
         required: true
@@ -16,7 +20,21 @@ permissions:
   contents: write
 
 jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create the output release if it is missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release view "$RELEASE_TAG" --repo "$REPO" >/dev/null 2>&1 ||
+            gh release create "$RELEASE_TAG" --repo "$REPO" --latest=false \
+              --title "$RELEASE_TAG" --notes "Transcoded video assets, built by video-assets.yml."
+
   transcode:
+    needs: release
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -29,17 +47,23 @@ jobs:
       - name: Download master asset
         env:
           GH_TOKEN: ${{ github.token }}
+          SOURCE_TAG: ${{ inputs.source_tag }}
+          SOURCE_ASSET: ${{ inputs.source_asset }}
+          REPO: ${{ github.repository }}
         run: |
-          gh release download "${{ inputs.release_tag }}" \
-            --repo "${{ github.repository }}" \
-            --pattern "${{ inputs.source_asset }}" \
+          gh release download "$SOURCE_TAG" \
+            --repo "$REPO" \
+            --pattern "$SOURCE_ASSET" \
             --output source.input
 
+      # CRF 26 keeps 1080p around 75 MB; CRF 18 made it over 200 MB, nearly
+      # the size of the 4K AV1 master, too big for phones. H.264/yuv420p as
+      # every browser plays it (HEVC was tried once and they did not).
       - name: Transcode
         run: |
           ffmpeg -y -i source.input -vf "scale=-2:${{ matrix.resolution }}" \
-            -c:v libx264 -preset medium -crf 18 \
-            -c:a aac -b:a 192k \
+            -c:v libx264 -preset slow -crf 26 -pix_fmt yuv420p \
+            -c:a aac -b:a 160k \
             -movflags +faststart \
             "video-${{ matrix.resolution }}p.mp4"
 
@@ -54,33 +78,9 @@ jobs:
       - name: Upload transcoded asset
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          REPO: ${{ github.repository }}
         run: |
-          gh release upload "${{ inputs.release_tag }}" \
+          gh release upload "$RELEASE_TAG" \
             "video-${{ matrix.resolution }}p.mp4" \
-            --repo "${{ github.repository }}" --clobber
-
-  # Video content can change (a re-transcode uploaded to the same asset
-  # URLs) without any git diff at all, so there's nothing for Drone's own
-  # push-triggered webhook (Settings > Webhooks in this repo) to detect.
-  # Rather than talking to Drone directly (a separate token/API to
-  # manage), just bump the marker comment at the top of .drone.yml and
-  # push it - .drone.yml is already in every pipeline's paths filter, so
-  # this is a normal push that flows through the exact same webhook the
-  # Dockerfile/scripts-triggered builds already use.
-  trigger-drone:
-    needs: transcode
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: master
-
-      - name: Bump video refresh marker and push
-        run: |
-          sed -i "s/# Last video refresh:.*/# Last video refresh: $(date -u +%Y-%m-%dT%H:%M:%SZ)/" .drone.yml
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add .drone.yml
-          git commit -m "Bump video refresh marker to trigger a Drone rebuild"
-          git push origin master
+            --repo "$REPO" --clobber

@@ -102,4 +102,4 @@ docker build -t rickroll:1080p .
 docker build --build-arg VIDEO_URL=https://github.com/modem7/docker-rickroll/releases/download/video-assets-v1/video-720p.mp4 -t rickroll:720p .
 ```
 
-Transcoding (4K master -> 2160p/1080p/720p/480p mp4s) happens separately, via a manually-triggered [GitHub Actions workflow](.github/workflows/video-assets.yml) that runs against the master video and uploads the results back to the Release. It only needs to run when the master video changes, not on every build.
+Transcoding (4K master -> 2160p/1080p/720p/480p mp4s) happens separately, via a manually-triggered [GitHub Actions workflow](.github/workflows/video-assets.yml) that runs against the master video and uploads the results to a Release. It only needs to run when the master video or the encoding settings change, not on every build. Give each new set of transcodes a new release tag and then point `VIDEO_URL` at it: builds cache the download by URL, so re-uploading under the same URL would keep shipping the old video.

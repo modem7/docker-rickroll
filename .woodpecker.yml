@@ -1,9 +1,3 @@
-# Bumped by video-assets.yml after a successful re-transcode, purely to
-# produce a real commit on this path - the video content itself can
-# change (re-uploaded to the same asset URLs) without any other diff
-# here for the path filter below to detect otherwise.
-# Last video refresh: never
-
 when:
   - event: [push, manual]
     branch: master
