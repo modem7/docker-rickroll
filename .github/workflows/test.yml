@@ -219,8 +219,32 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-browsers-${{ runner.os }}-1.61.1-chromium-firefox-webkit
 
+      # install-deps downloads about 140 MB of .deb files, which has taken
+      # over 9 minutes from a slow mirror. Keep them between runs.
+      - name: Point apt at a cacheable package folder
+        id: apt
+        run: |
+          mkdir -p /tmp/apt-debs/partial
+          printf 'Dir::Cache::Archives "/tmp/apt-debs";\nAPT::Keep-Downloaded-Packages "true";\n' |
+            sudo tee /etc/apt/apt.conf.d/99ci-cache >/dev/null
+          echo "image=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+          echo "os=$ImageOS" >> "$GITHUB_OUTPUT"
+
+      - name: Cache apt packages
+        uses: actions/cache@v6.1.0
+        with:
+          path: /tmp/apt-debs
+          key: apt-${{ steps.apt.outputs.image }}-playwright-1.61.1
+          restore-keys: apt-${{ steps.apt.outputs.os }}-
+
       - name: Install Playwright OS dependencies
-        run: npx playwright install-deps chromium firefox webkit
+        run: |
+          npx playwright install-deps chromium firefox webkit
+          # Drop superseded versions, and take ownership of apt's root-only
+          # lock and partial files so the cache can be saved.
+          sudo apt-get autoclean -qq
+          sudo chown -R "$(id -u):$(id -g)" /tmp/apt-debs
+          du -sh /tmp/apt-debs
 
       - name: Install Playwright browsers
         if: steps.playwright-cache.outputs.cache-hit != 'true'
