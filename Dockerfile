@@ -5,7 +5,7 @@
 # ---- resolutions happens separately and infrequently, not on every image
 # ---- build (see .github/workflows/video-assets.yml). Rebuilt
 # ---- automatically on every push to master that touches this file (see
-# ---- .github/workflows/ghcr-publish.yml and .drone.yml).
+# ---- .github/workflows/ghcr-publish.yml and .woodpecker.yml).
 FROM --platform=$BUILDPLATFORM alpine:3.25 AS video
 
 # hadolint ignore=DL3018
