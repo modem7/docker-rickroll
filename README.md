@@ -12,7 +12,7 @@
 
 More info can be found [here](https://www.youtube.com/watch?v=dQw4w9WgXcQ).
 
-This is a self-hosted Rickroll container. Point someone at it - a link, a QR code, whatever your heart desires - and they get properly rickrolled: full video and audio of Rick Astley. The video starts playing the instant the page loads; sound kicks in the moment they click anything at all, no matter what it is.
+This is a self-hosted Rickroll container. Point someone at it - a link, a QR code, whatever your heart desires - and they get properly rickrolled: full video and audio of Rick Astley. The video starts playing the instant the page loads; sound plays at once if their browser allows it, and otherwise the moment they click anything at all.
 
 Image is based on nginxinc/nginx-unprivileged, runs as a non-root user, and everything needed to serve the video is baked into the image at build time - no external dependencies at runtime.
 
@@ -28,23 +28,24 @@ Also published to GHCR if you'd rather pull from there: `ghcr.io/modem7/docker-r
 
 # How it works
 
-- Every browser autoplays a muted video with zero restrictions, but every browser also actively refuses to let a page play sound without a genuine click/tap/keypress first - there's no trick or workaround for this, it's a deliberately and increasingly strictly enforced policy (the same reason YouTube and every other site with audio needs a click too). So the video autoplays muted immediately, and a decoy page state - a stuck-loading spinner or a fake "Something went wrong" site error, picked at random - entices that first click, which is all it takes to unmute. A fake cookie-consent banner sits on top of either one, since that's realistic regardless of what the rest of the page is doing.
-- The video keeps loading/playing muted in the background the whole time so it's instantly ready, but it's completely covered by the decoy until the reveal - nothing looks suspicious, and nothing gives it away early.
+- Every browser autoplays a muted video with zero restrictions, but by default every browser also refuses to let a page play sound without a genuine click/tap/keypress first - there's no trick or workaround for this, it's a deliberately and increasingly strictly enforced policy (the same reason YouTube and every other site with audio needs a click too). So the page first tries to play with sound, which works for the few visitors whose browser already allows it. For everyone else the video autoplays muted, and a decoy page state - a stuck-loading spinner or a fake "Something went wrong" site error, picked at random - entices that first click, which is all it takes to unmute. A fake cookie-consent banner sits on top of either one, since that's realistic regardless of what the rest of the page is doing.
+- The video keeps loading/playing muted in the background the whole time so it's instantly ready, but it's completely covered by the decoy (unless `OVERLAY=none`) until the reveal - nothing looks suspicious, and nothing gives it away early.
 - Only genuine clicks/taps/keypresses count for this (Escape and modifier keys on their own don't; the decoy just stays up until something does) - not mouse movement or scrolling, since browsers don't count those as real interaction either, and unmuting off one of those just gets the video paused by the browser's autoplay enforcement instead of actually unmuted.
 - The video defaults to `object-fit: cover` (fills the whole screen), but on a narrow/portrait viewport - basically any phone - that crops a 16:9 video down to a heavily zoomed-in sliver. Below a 1:1 aspect ratio it automatically switches to `contain` (letterboxed, but the whole frame is visible) instead, regardless of the `OBJECT_FIT` setting, since cover never looks right there. Desktop/landscape is untouched.
-- The video is served through nginx's mp4 module, so seeking/scrubbing and byte-range requests work properly and responses are cached.
+- The video is served through nginx's mp4 module, so seeking/scrubbing and byte-range requests work properly.
+- Prefer no trickery? `OVERLAY=none` shows the video straight away with no decoy, muted until the first tap or key if the browser blocks sound.
 - The video isn't stored in git. It's fetched from a GitHub Release asset at build time and baked into the image, so the shipped container is still fully self-contained and works offline - git just doesn't carry the binary around.
 - Built for both linux/amd64 and linux/arm64/v8.
 
 ## The decoy screens
 
-These are the two decoy states mentioned above - one is shown at random on every visit, with the cookie banner on top of either one. Clicking or pressing a key (not Escape or a modifier on its own) anywhere unmutes and reveals the video.
+These are the two decoy states mentioned above - unless the browser already allows sound (or `OVERLAY=none`), one of the enabled ones is shown at random, with the cookie banner on top. Clicking or pressing a key (not Escape or a modifier on its own) anywhere unmutes and reveals the video.
 
 | Loading | Error |
 | :---: | :---: |
 | ![Decoy loading screen](docs/screenshots/decoy-loading.png) | ![Decoy error screen](docs/screenshots/decoy-error.png) |
 
-These exist because of browser autoplay restrictions: browsers won't let a page play sound until there's been a genuine click/tap/keypress, so the video sits ready and muted in the background while one of these two screens is shown to fish for that first interaction. They're intentionally styled to look mundane or broken rather than like an obvious "click to play" button, since the whole point of the rickroll is the reveal catching you off guard. See [#146](https://github.com/modem7/docker-rickroll/issues/146) for a real report of this being mistaken for a compromise.
+These exist because of browser autoplay restrictions: browsers usually won't let a page play sound until there's been a genuine click/tap/keypress, so the video sits ready and muted in the background while one of these two screens is shown to fish for that first interaction. They're intentionally styled to look mundane or broken rather than like an obvious "click to play" button, since the whole point of the rickroll is the reveal catching you off guard. See [#146](https://github.com/modem7/docker-rickroll/issues/146) for a real report of this being mistaken for a compromise.
 
 # Container Screenshot
 
@@ -64,7 +65,7 @@ All tags are built from the same image - only the baked-in video resolution diff
 | Variable | Description | Default |
 | :----: | --- | --- |
 | PORT | Changes the port nginx is listening on. | 8080 |
-| OVERLAY | Which page state(s) can entice the first click - a comma-separated list from `error`, `loading`, one is picked at random per visit. Set to a single value to always use just that one. A cookie-consent banner always shows on top regardless. | both |
+| OVERLAY | Which page state(s) can entice the first click - a comma-separated list from `error`, `loading`, one is picked at random per visit. Set to a single value to always use just that one. A cookie-consent banner shows on top of either. `none` turns off both the decoy and the banner. | both |
 | TITLE | Browser tab title shown once the video is revealed. Plain text. | Rickroll |
 | PRE_TITLE | Browser tab title while the loading decoy is up (the error decoy uses its own). Plain text. | Loading... |
 | HEADLINE | Optional heading rendered over the revealed video (e.g. a caption). Leave unset to omit it. | (none) |
