@@ -215,18 +215,17 @@ jobs:
         uses: actions/cache@v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-browsers-${{ runner.os }}-1.61.1
+          key: playwright-browsers-${{ runner.os }}-1.61.1-chromium-firefox-webkit
 
       - name: Install Playwright OS dependencies
-        run: npx playwright install-deps chromium firefox
+        run: npx playwright install-deps chromium firefox webkit
 
       - name: Install Playwright browsers
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        # Firefox gets its own engine check alongside Chromium - it's
-        # historically the most divergent on autoplay/gesture policy
-        # enforcement of the mainstream browsers, so a bug that's fine
-        # under one can still be broken under the other.
-        run: npx playwright install chromium firefox
+        # Firefox and WebKit get their own engine checks alongside
+        # Chromium - they diverge most on autoplay/gesture policy, so a
+        # page that's fine under one can still be broken under another.
+        run: npx playwright install chromium firefox webkit
 
       - name: Start container with OVERLAY=error
         run: docker run -d --name rickroll-error -p 8080:8080 -e OVERLAY=error rickroll:test
@@ -245,6 +244,9 @@ jobs:
 
       - name: Verify site-error + cookie banner autoplay muted and unmute on click (Firefox)
         run: node .github/scripts/test-autoplay.js error firefox
+
+      - name: Verify site-error + cookie banner autoplay muted and unmute on click (WebKit)
+        run: node .github/scripts/test-autoplay.js error webkit
 
       - name: Stop OVERLAY=error container
         if: always()
@@ -268,9 +270,36 @@ jobs:
       - name: Verify loading-screen + cookie banner autoplay muted and unmute on click (Firefox)
         run: node .github/scripts/test-autoplay.js loading firefox
 
+      - name: Verify loading-screen + cookie banner autoplay muted and unmute on click (WebKit)
+        run: node .github/scripts/test-autoplay.js loading webkit
+
       - name: Stop OVERLAY=loading container
         if: always()
         run: docker rm -f rickroll-loading || true
+
+      - name: Start container with a TITLE that needs escaping
+        run: |
+          docker run -d --name rickroll-quoted -p 8080:8080 -e OVERLAY=loading \
+            -e 'TITLE=My "best" </script> link \ here' \
+            rickroll:test
+
+      - name: Wait for quoted-TITLE container to be healthy
+        run: |
+          for i in $(seq 1 30); do
+            docker exec rickroll-quoted curl -fsS http://localhost:9090/healthz && exit 0
+            sleep 1
+          done
+          docker logs rickroll-quoted
+          exit 1
+
+      - name: Verify a quoted TITLE reveals correctly
+        env:
+          EXPECTED_TITLE: 'My "best" </script> link \ here'
+        run: node .github/scripts/test-autoplay.js loading chromium
+
+      - name: Stop quoted-TITLE container
+        if: always()
+        run: docker rm -f rickroll-quoted || true
 
       - name: Start container for mobile video-fit test
         run: docker run -d --name rickroll-mobile -p 8080:8080 rickroll:test

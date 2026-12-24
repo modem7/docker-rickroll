@@ -26,6 +26,20 @@ if [ -n "$HEADLINE" ]; then
     HEADLINE_HTML="<h1 id=\"headline\" class=\"hidden\">$HEADLINE</h1>"
 fi
 
+# TITLE, PRE_TITLE and OVERLAY are plain text, but land in HTML and in JS
+# strings - an unescaped quote or "</script>" would stop the whole script.
+# (HEADLINE is deliberately left alone: it may contain markup.)
+html_escape() {
+    printf '%s' "$1" | tr '\r\n' '  ' | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'
+}
+js_escape() {
+    printf '%s' "$1" | tr '\r\n' '  ' | sed 's/\\/\\\\/g; s/"/\\"/g; s/</\\x3C/g'
+}
+PRE_TITLE_HTML="$(html_escape "$PRE_TITLE")"
+PRE_TITLE_JS="$(js_escape "$PRE_TITLE")"
+TITLE_JS="$(js_escape "$TITLE")"
+OVERLAY_JS="$(js_escape "$OVERLAY")"
+
 # Create index.html
 tee /usr/share/nginx/html/index.html << EOF >/dev/null
 <!DOCTYPE html>
@@ -33,7 +47,7 @@ tee /usr/share/nginx/html/index.html << EOF >/dev/null
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>$PRE_TITLE</title>
+    <title>$PRE_TITLE_HTML</title>
     <style>
         html, body {
             margin: 0;
@@ -287,7 +301,7 @@ tee /usr/share/nginx/html/index.html << EOF >/dev/null
         (function () {
             var video = document.getElementById('video');
             var headline = document.getElementById('headline');
-            var title = "$TITLE";
+            var title = "$TITLE_JS";
 
             function randomHex(len) {
                 var s = '';
@@ -305,7 +319,7 @@ tee /usr/share/nginx/html/index.html << EOF >/dev/null
             // of whichever one gets picked, rather than being a third
             // option that could be picked instead of them.
             var validTypes = ['error', 'loading'];
-            var configured = "$OVERLAY".split(',').map(function (s) { return s.trim(); })
+            var configured = "$OVERLAY_JS".split(',').map(function (s) { return s.trim(); })
                 .filter(function (s) { return validTypes.indexOf(s) !== -1; });
             var enabled = configured.length > 0 ? configured : validTypes;
             var choice = enabled[Math.floor(Math.random() * enabled.length)];
@@ -317,7 +331,7 @@ tee /usr/share/nginx/html/index.html << EOF >/dev/null
             cookieBanner.classList.remove('hidden');
 
             if (choice === 'loading') {
-                document.title = "$PRE_TITLE";
+                document.title = "$PRE_TITLE_JS";
                 loadingScreen.classList.remove('hidden');
                 setTimeout(function () {
                     var fallback = document.getElementById('loading-fallback');
@@ -339,28 +353,19 @@ tee /usr/share/nginx/html/index.html << EOF >/dev/null
                 }
             }
 
-            // click fires for both a genuine mouse click and, on
-            // touch devices, the synthetic click a browser dispatches
-            // after a completed tap - deliberately not touchstart or
-            // pointerdown, which fire the instant a finger touches the
-            // screen, before the browser even knows it's a tap and not
-            // the start of a scroll/drag. WebKit in particular doesn't
-            // treat those as a strong enough gesture to permit unmuted
-            // playback, so play() silently gets rejected and the
-            // click that follows never gets a retry since the
-            // listeners here are already torn down.
-            var events = ['click', 'keydown'];
+            // Not every one of these events is allowed to start sound:
+            // Escape and modifier keys never are, and a touch that turns
+            // out to be a scroll isn't either. So a refused attempt must
+            // change nothing and leave every listener in place for the
+            // next one. pointerup/touchend are here as well as click
+            // because iOS Safari may not send click to the document for
+            // a tap on a plain area of the page.
+            var events = ['click', 'keydown', 'pointerup', 'touchend'];
+            var attempt = 0;
+            var revealed = false;
 
-            function reveal() {
-                // The video's been playing muted since page load, so by
-                // the time the decoy actually gets clicked - anywhere
-                // from a second to minutes later - it's already well
-                // past the intro. Jump back to the start so the payoff
-                // always lands on the actual song opening, not wherever
-                // playback happened to be.
-                video.currentTime = 0;
-                video.muted = false;
-                video.play().catch(function () {});
+            function showVideo() {
+                revealed = true;
                 document.title = title;
                 if (headline) {
                     headline.classList.remove('hidden');
@@ -373,8 +378,35 @@ tee /usr/share/nginx/html/index.html << EOF >/dev/null
                 });
             }
 
+            function reveal() {
+                if (revealed) {
+                    return;
+                }
+                var thisAttempt = ++attempt;
+
+                // The video's been playing muted since page load, so jump
+                // back to the start: the payoff should always land on the
+                // song's opening.
+                video.currentTime = 0;
+                video.muted = false;
+                video.play().then(function () {
+                    if (!revealed) {
+                        showVideo();
+                    }
+                }, function () {
+                    // One tap sends several events. Only the latest
+                    // attempt may re-mute, or an early refusal would
+                    // silence a later one that's about to succeed.
+                    if (revealed || thisAttempt !== attempt) {
+                        return;
+                    }
+                    video.muted = true;
+                    video.play().catch(function () {});
+                });
+            }
+
             events.forEach(function (evt) {
-                document.addEventListener(evt, reveal, { once: true, passive: true });
+                document.addEventListener(evt, reveal, { passive: true });
             });
         })();
     </script>
