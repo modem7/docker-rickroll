@@ -315,9 +315,9 @@ tee /usr/share/nginx/html/index.html << EOF >/dev/null
             // page can't be both at once - so one of those two is picked
             // at random. The cookie banner isn't a page state, it's site
             // chrome that would realistically show up regardless of what
-            // the page underneath is doing, so it's always shown on top
-            // of whichever one gets picked, rather than being a third
-            // option that could be picked instead of them.
+            // the page underneath is doing, so it's shown on top of
+            // whichever one gets picked (but not with "none"), rather
+            // than being a third option that could be picked instead.
             var validTypes = ['error', 'loading'];
             var configured = "$OVERLAY_JS".split(',').map(function (s) { return s.trim(); })
                 .filter(function (s) { return validTypes.indexOf(s) !== -1; });
@@ -328,28 +328,34 @@ tee /usr/share/nginx/html/index.html << EOF >/dev/null
             var cookieBanner = document.getElementById('cookie-banner');
             var siteError = document.getElementById('site-error');
 
-            cookieBanner.classList.remove('hidden');
-
-            if (choice === 'loading') {
-                document.title = "$PRE_TITLE_JS";
-                loadingScreen.classList.remove('hidden');
-                setTimeout(function () {
-                    var fallback = document.getElementById('loading-fallback');
-                    if (fallback) {
-                        fallback.classList.add('shown');
-                    }
-                }, 3000);
+            // OVERLAY=none shows the video straight away, muted, with no
+            // decoy at all: the first tap or key restarts it with sound.
+            if ("$OVERLAY_JS".trim() === 'none') {
+                document.title = title;
             } else {
-                // The <title> tag is static HTML, so it always starts out
-                // as PRE_TITLE ("Loading..." by default) regardless of
-                // which state gets picked - override it here so the tab
-                // title actually matches what's on screen instead of
-                // saying "Loading..." over a page that says it errored.
-                document.title = 'Internal Server Error';
-                siteError.classList.remove('hidden');
-                var ref = document.getElementById('error-reference');
-                if (ref) {
-                    ref.textContent = 'Reference #' + randomHex(8);
+                cookieBanner.classList.remove('hidden');
+
+                if (choice === 'loading') {
+                    document.title = "$PRE_TITLE_JS";
+                    loadingScreen.classList.remove('hidden');
+                    setTimeout(function () {
+                        var fallback = document.getElementById('loading-fallback');
+                        if (fallback) {
+                            fallback.classList.add('shown');
+                        }
+                    }, 3000);
+                } else {
+                    // The <title> tag is static HTML, so it always starts out
+                    // as PRE_TITLE ("Loading..." by default) regardless of
+                    // which state gets picked - override it here so the tab
+                    // title actually matches what's on screen instead of
+                    // saying "Loading..." over a page that says it errored.
+                    document.title = 'Internal Server Error';
+                    siteError.classList.remove('hidden');
+                    var ref = document.getElementById('error-reference');
+                    if (ref) {
+                        ref.textContent = 'Reference #' + randomHex(8);
+                    }
                 }
             }
 
@@ -408,6 +414,12 @@ tee /usr/share/nginx/html/index.html << EOF >/dev/null
             events.forEach(function (evt) {
                 document.addEventListener(evt, reveal, { passive: true });
             });
+
+            // Some visitors' browsers do allow sound straight away (they
+            // have allowed or often used this site), so try before
+            // waiting for a tap. Everyone else is refused, which leaves
+            // the video muted and playing behind the decoy.
+            reveal();
         })();
     </script>
 </body>

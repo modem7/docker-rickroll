@@ -9,6 +9,7 @@ on:
       - .github/workflows/test.yml
       - .github/scripts/test-autoplay.js
       - .github/scripts/test-mobile-fit.js
+      - .github/scripts/test-sound-modes.js
   pull_request:
     paths:
       - Dockerfile
@@ -17,6 +18,7 @@ on:
       - .github/workflows/test.yml
       - .github/scripts/test-autoplay.js
       - .github/scripts/test-mobile-fit.js
+      - .github/scripts/test-sound-modes.js
   workflow_dispatch:
 
 jobs:
@@ -300,6 +302,44 @@ jobs:
       - name: Stop quoted-TITLE container
         if: always()
         run: docker rm -f rickroll-quoted || true
+
+      - name: Start container for the allowed sound-mode test
+        run: docker run -d --name rickroll-sound -p 8080:8080 rickroll:test
+
+      - name: Wait for the allowed sound-mode container to be healthy
+        run: |
+          for i in $(seq 1 30); do
+            docker exec rickroll-sound curl -fsS http://localhost:9090/healthz && exit 0
+            sleep 1
+          done
+          docker logs rickroll-sound
+          exit 1
+
+      - name: Verify no click is needed where the browser allows sound
+        run: node .github/scripts/test-sound-modes.js allowed
+
+      - name: Stop the allowed sound-mode container
+        if: always()
+        run: docker rm -f rickroll-sound || true
+
+      - name: Start container for the none sound-mode test
+        run: docker run -d --name rickroll-none -p 8080:8080 -e OVERLAY=none rickroll:test
+
+      - name: Wait for the none sound-mode container to be healthy
+        run: |
+          for i in $(seq 1 30); do
+            docker exec rickroll-none curl -fsS http://localhost:9090/healthz && exit 0
+            sleep 1
+          done
+          docker logs rickroll-none
+          exit 1
+
+      - name: Verify OVERLAY=none shows the video, muted until a click
+        run: node .github/scripts/test-sound-modes.js none
+
+      - name: Stop the none sound-mode container
+        if: always()
+        run: docker rm -f rickroll-none || true
 
       - name: Start container for mobile video-fit test
         run: docker run -d --name rickroll-mobile -p 8080:8080 rickroll:test
