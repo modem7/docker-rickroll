@@ -59,7 +59,7 @@ These exist because of browser autoplay restrictions: browsers usually won't let
 | latest / 1080p | Video starts automatically. 1920x1080 - `latest` and `1080p` are the same image. |
 | 2160p | Video starts automatically. 3840x2160. |
 
-All tags are built from the same image - only the baked-in video resolution differs.
+All tags are built from the same Dockerfile - only the baked-in video resolution differs.
 
 # Environment Variables
 | Variable | Description | Default |
